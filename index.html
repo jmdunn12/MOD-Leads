@@ -1793,11 +1793,13 @@ function load(){
     'chukwudubem okafor': { team: 'Beta', home: 'edgewood|md' },        // added 2026-10-05 — DC Metro field
     'sugy yi': { team: 'Beta', home: 'alexandria|va' },                 // added 2026-10-05 — DC Metro field
     'mitchell kline': { team: 'Kappa', home: 'damascus|md' },           // added 2026-10-05 — bath crew
-    'spencer hansen': { team: 'Kappa', home: 'windsor mill|md' },       // added 2026-10-05 — bath crew
+    // ('spencer hansen' seeded here 2026-10-05, departed 2026-12-02 — see SEED_REMOVALS)
     // rev 2 (2026-10-09): home corrected Virginia Beach -> Newport News
     'daniel lambert': { team: 'Gamma-VAB', home: 'newport news|va', rev: 2 },  // added 2026-10-05 — Hampton Roads field
     'anwar thomas': { team: 'Beta', home: 'glen burnie|md' },           // added 2026-10-09 — DC Metro field
-    'bradley griffen': { team: 'Beta', home: 'arlington|va' }           // added 2026-10-09 — DC Metro field
+    'bradley griffen': { team: 'Beta', home: 'arlington|va' },          // added 2026-10-09 — DC Metro field
+    'messiah smiley': { team: 'Delta', home: 'upper marlboro|md' },     // added 2026-12-02 — DC Metro field
+    'erik machado': { team: 'Kappa', home: 'fort washington|md' }       // added 2026-12-02 — bath crew
   };
   if(!store.seededReps) store.seededReps = [];
   var seeded = false;
@@ -1816,7 +1818,8 @@ function load(){
   // per browser — restoring them in Manage reps afterwards sticks.
   var SEED_REMOVALS = ['adam diaz', 'neil waranch', 'david nettle',   // removed 2026-10-30
                        'samuel morris',                               // removed 2026-11-09
-                       'marc rose'];                                  // removed 2026-11-26
+                       'marc rose',                                   // removed 2026-11-26
+                       'spencer hansen'];                             // removed 2026-12-02
   SEED_REMOVALS.forEach(function(c){
     var key = 'removed:' + c;
     if(store.seededReps.indexOf(key) >= 0) return;
