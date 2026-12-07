@@ -436,7 +436,7 @@ var DEFAULT_TRAINING = {
   'jonathan lakomyj':'W/D/G/S & BATH','julius melton':'W/D/G & BATH',
   'mary-beth heller':'W/D/G/R & BATH','michelle wagner':'W/D/G & BATH',
   'raymond wander':'W/D/G/R & BATH',  'will perna':'ALL & BATH',
-  'zachary diffenderfer':'W/D/G & BATH',
+  // ('zachary diffenderfer' departed 2026-12-07 — see SEED_REMOVALS)
   // Delta
   'anwar golladay':'ALL & BATH',      'chukwudubem okafor':'W/D/G',
   'dustin jones':'ALL & BATH',        'franklin hill':'ALL & BATH',
@@ -1819,7 +1819,8 @@ function load(){
   var SEED_REMOVALS = ['adam diaz', 'neil waranch', 'david nettle',   // removed 2026-10-30
                        'samuel morris',                               // removed 2026-11-09
                        'marc rose',                                   // removed 2026-11-26
-                       'spencer hansen'];                             // removed 2026-12-02
+                       'spencer hansen',                              // removed 2026-12-02
+                       'zachary diffenderfer'];                       // removed 2026-12-07
   SEED_REMOVALS.forEach(function(c){
     var key = 'removed:' + c;
     if(store.seededReps.indexOf(key) >= 0) return;
