@@ -550,6 +550,7 @@ function runAll(E){
     var leads = [
       mkLead({ 'Customer Name':'Keep Me' }),
       mkLead({ 'Customer Name':'Cancelled', 'Service Provider':'James Dunn' }),
+      mkLead({ 'Customer Name':'Status Cxl', 'Status':'Canceled' }),
       mkLead({ 'Customer Name':'Open One', 'Status':'Open' }),
       mkLead({ 'Customer Name':'Installer', 'Campaign':'Install Consultant' }),
       mkLead({ 'Customer Name':'Bath', 'Product':'BATHSYSTEM' }),
@@ -558,7 +559,9 @@ function runAll(E){
     ];
     var reps = [rep('titus smith','bowie'), rep('stephen bryan','laurel')];
     var r = E.run(mkInput(leads, reps));
-    eq('cancelled (James Dunn) counted', r.skips.cancelled, 1);
+    eq('cancelled counted (James Dunn + Status, rule 2026-12-12)', r.skips.cancelled, 2);
+    ok('status-cancelled lead never reaches any board',
+      r.rows.concat(r.bathRows).every(function(x){ return x.lead['Customer Name'] !== 'Status Cxl'; }));
     eq('open status counted', r.skips.open, 1);
     eq('unconfirmed status counted (rule 2026-08-30)', r.skips.unconfirmed, 1);
     ok('unconfirmed lead never reaches the board',
@@ -568,10 +571,10 @@ function runAll(E){
     ok('bath lead not on the field board', r.rows.every(function(x){ return String(x.lead['Product']).toUpperCase() !== 'BATHSYSTEM'; }));
     ok('bath lead present on the bath board', r.bathRows.length === 1 && String(r.bathRows[0].lead['Product']).toUpperCase() === 'BATHSYSTEM');
     eq('wrong market counted', r.skips.market, 1);
-    eq('5 rows dropped (not bath), 1 kept on field board', r.rows.length, 1);
+    eq('6 rows dropped (not bath), 1 kept on field board', r.rows.length, 1);
     eq('the kept row is the right one', r.rows[0].lead['Customer Name'], 'Keep Me');
     ok('James Dunn read BEFORE the column is blanked', r.rows[0].lead['Customer Name'] !== 'Cancelled');
-    eq('skipped count in summary (excludes bath which is routed)', r.counts.skipped, 5);
+    eq('skipped count in summary (excludes bath which is routed)', r.counts.skipped, 6);
     ok('case-insensitive: "james dunn" lowercase also skipped',
       E.classifySkip(mkLead({ 'Service Provider':'  james dunn ' }), 'DC Metro') === 'cancelled');
     ok('case-insensitive: status "OPEN" skipped',
@@ -584,6 +587,19 @@ function runAll(E){
       E.classifySkip(mkLead({ 'Status':'unconf' }), 'DC Metro') === 'unconfirmed');
     ok('a Confirmed status is NOT skipped',
       E.classifySkip(mkLead({ 'Status':'Confirmed' }), 'DC Metro') === null);
+    // Status says cancelled → never issued (rule 2026-12-12), any spelling
+    ok('status "Canceled" (one L) skipped as cancelled',
+      E.classifySkip(mkLead({ 'Status':'Canceled' }), 'DC Metro') === 'cancelled');
+    ok('status "CANCELLED" skipped as cancelled',
+      E.classifySkip(mkLead({ 'Status':'CANCELLED' }), 'DC Metro') === 'cancelled');
+    ok('status "Cancel - reschedule" skipped as cancelled',
+      E.classifySkip(mkLead({ 'Status':'Cancel - reschedule' }), 'DC Metro') === 'cancelled');
+    ok('status "Pending Cancel" skipped as cancelled',
+      E.classifySkip(mkLead({ 'Status':'Pending Cancel' }), 'DC Metro') === 'cancelled');
+    ok('a cancelled status beats bath routing',
+      E.classifySkip(mkLead({ 'Product':'BATHSYSTEM', 'Status':'Cancelled' }), 'DC Metro') === 'cancelled');
+    ok('"Booked" is NOT skipped',
+      E.classifySkip(mkLead({ 'Status':'Booked' }), 'DC Metro') === null);
   })();
 
   // ---------- 5. note pins ----------

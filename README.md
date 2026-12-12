@@ -202,6 +202,8 @@ Time-of-day ranges like "arrive 3-5pm" are recognized as times and ignored.
 
 **Unconfirmed leads are never issued.** A lead whose Status is `Unconfirmed` (also `Not Confirmed` / `unconf`) is skipped like an Open lead — it comes off the board entirely and shows in the skip counts as "unconfirmed".
 
+**Cancelled leads are never issued** (rule 2026-12-12). A lead whose Status mentions cancel in any spelling — `Canceled`, `Cancelled`, `Cancel - reschedule`, `Pending Cancel` — comes off the board entirely (bath leads included) and shows in the skip counts as "cancelled", alongside the long-standing Service Provider = James Dunn cancel marker.
+
 **5–8 windows = MEDIUM, more than 8 windows = BIG.** A count of 9+ windows makes the lead BIG on its own (rule 2026-09-04). BIG also still comes from siding, 3+ component combos, 3+ doors, or 5+ windows paired with 2+ doors — and the explicit "3-5 windows" range still floors at BIG per the range rule above.
 
 **Storm doors alone are always SMALL.** If storm doors are the only product in the notes — any count, no windows, no other door types, no siding/roof/gutter, and not a combo product code — the lead tiers SMALL regardless of how many ("3 storm doors" used to tier BIG). Anything else on the job voids this and normal rules apply.

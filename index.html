@@ -990,6 +990,10 @@ function makeScorer(ctx){
 // `market` argument was hard-coded 'DC Metro' before; now the caller passes it in.
 function classifySkip(lead, market){
   if(low(lead['Service Provider']) === CANCEL_REP) return 'cancelled';
+  // Manager rule (2026-12-12): a lead whose Status says cancelled is never issued,
+  // whatever the Service Provider column says. Any status that mentions "cancel"
+  // counts — 'Canceled', 'Cancelled', 'Cancel - reschedule', 'Pending cancel', ...
+  if(low(lead['Status']).indexOf('cancel') >= 0) return 'cancelled';
   if(SKIP_STATUS.indexOf(low(lead['Status'])) >= 0) return 'open';
   if(UNCONFIRMED_STATUS.indexOf(low(lead['Status'])) >= 0) return 'unconfirmed';
   if(SKIP_CAMPAIGN.indexOf(low(lead['Campaign'])) >= 0) return 'campaign';
