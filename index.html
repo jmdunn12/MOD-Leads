@@ -1235,10 +1235,25 @@ function run(input){
   var combinedAvail = fieldAvail.concat(bathAvail);
   var combinedC = combinedAvail.map(function(a){ return a.c; });
 
-  // --- note pins + manual pins (match against union of both crews) ---
+  // --- provider pins (manager rule 2026-12-12): a lead that arrives with a real
+  // rep already in Service Provider was issued before this run — show it pinned to
+  // that rep instead of handing it to someone else. The rep doesn't have to be on
+  // today's checked roster, just known from the files. SAP placeholders and unknown
+  // names never match, so they never pin; the James Dunn cancel marker never gets
+  // here (classifySkip dropped the lead first, and status skips win over pins). ---
   var pins = {};
+  var unknownProvider = {};   // SP named someone we can't match — surfaced on the row
   leads.forEach(function(l, i){
     if(dropped[i]) return;
+    var sp = canon(l['Service Provider'], aliases);
+    if(!sp || sp === CANCEL_REP) return;
+    var known = combinedC.indexOf(sp) >= 0 || (input.rank[sp] && input.homes[sp]);
+    if(!known){ unknownProvider[i] = title(sp); return; }
+    pins[i] = { rep:sp, source:'provider' };
+  });
+  // --- note pins + manual pins (match against union of both crews) ---
+  leads.forEach(function(l, i){
+    if(dropped[i] || pins[i]) return;   // an already-issued lead outranks a note mention
     var det = findNotePinDetail(l['Notes'], combinedC, l['Customer Name']);
     if(det) pins[i] = { rep:det.rep, source:'note', match:det.match, token:det.token };
   });
@@ -1482,6 +1497,10 @@ function run(input){
   Object.keys(pins).map(Number).forEach(function(i){
     var d = L[i], c = pins[i].rep;
     var rep = combinedAvail.filter(function(a){ return a.c === c; })[0];
+    // an already-issued rep may not be on today's checked roster — build their
+    // card from the reference files so the row still shows home/drive/eff
+    var offRoster = !rep;
+    if(!rep && input.rank[c] && input.homes[c]) rep = makeAvail(c);
     var dm = rep ? driveTo(rep.origin, d.city, d.stateAbbr) : null;
     var bv = rep ? S.baseVal(c, d.comps) : null;   // comps already includes Bath for bath leads
     var repTeam = rep && input.rank[c] ? input.rank[c].team : null;
@@ -1492,6 +1511,10 @@ function run(input){
       flags:['PINNED per note -> ' + title(c)], state:'pin', pinned:true,
       board: d.isBathLead ? 'bath' : 'field' };
     if(pins[i].source === 'manual') row.flags = ['PINNED by hand -> ' + title(c)];
+    else if(pins[i].source === 'provider'){
+      row.flags = ['PINNED — already issued to ' + title(c) + ' (Service Provider on the lead sheet)'];
+      if(offRoster) row.flags.push('rep is not on today\'s checked roster — shown because the sheet says they have the lead');
+    }
     else if(pins[i].match && pins[i].match !== 'trigger')
       // name appeared in the notes without an explicit "send X" — say so plainly
       row.flags = ['PINNED — "' + pins[i].token + '" appears in the notes -> ' + title(c)];
@@ -1541,6 +1564,12 @@ function run(input){
   rows.sort(function(a,b){ return a.i - b.i; });
   bathRows.sort(function(a,b){ return a.i - b.i; });
 
+  // SP carried a name we couldn't match to any rep (not on the files, not an alias) —
+  // the lead was assigned normally, but say why the sheet's name didn't stick
+  rows.concat(bathRows).forEach(function(r){
+    if(unknownProvider[r.i] && !r.pinned)
+      r.flags.push('Service Provider "' + unknownProvider[r.i] + '" on the sheet is not a known rep — lead assigned normally');
+  });
   dupes.forEach(function(pair){
     rows.concat(bathRows).forEach(function(r){ if(r.i===pair[0] || r.i===pair[1]) r.flags.push('possible duplicate lead'); });
   });
@@ -2929,6 +2958,10 @@ function renderResult(r){
   });
   if(namePins.length) notice('info', 'Pinned because a rep name is in the notes — check these:',
     namePins.map(function(x){ return (x.rep ? x.rep.disp : '?') + ' → ' + (x.lead['Customer Name']||'?') +
+      ' (' + (x.lead['City']||'') + ')'; }));
+  var issuedPins = r.rows.concat(r.bathRows).filter(function(x){ return x.pinned && /already issued/.test(x.flags[0]); });
+  if(issuedPins.length) notice('info', 'Already issued on the lead sheet — kept with that rep:',
+    issuedPins.map(function(x){ return (x.rep ? x.rep.disp : '?') + ' → ' + (x.lead['Customer Name']||'?') +
       ' (' + (x.lead['City']||'') + ')'; }));
   if(r.overflowUsed) notice('warn', 'Bath overflow pulled from the field bench:',
     r.bathRows.filter(function(x){ return x.overflow; }).map(function(x){ return x.rep.disp + ' → ' + x.lead['Customer Name'] + ' (' + x.lead['City'] + ')'; }));

@@ -189,6 +189,8 @@ Guards, so this doesn't misfire on ordinary notes:
 | lead for customer **Colin** Gillespie, rep **Colin** Kelly | no pin — the customer's own name never pins |
 | `"james is the contact"` with two Jameses on the roster | no pin — ambiguous |
 
+**Already-issued leads stay with their rep** (rule 2026-12-12). If a lead arrives with a real rep's name already in the **Service Provider** column, it was issued before this run — the board pins it to that rep (`PINNED — already issued to …`) instead of handing it to someone else, and lists them in an **"Already issued on the lead sheet"** notice. The rep doesn't have to be checked on today's roster (the row is flagged when they're not), aliases apply (`Bradley Griffin` lands on Bradley Griffen), and your own hand pin on the row still wins. Placeholders and names the app doesn't know never pin — those rows get assigned normally with a flag saying the sheet's name didn't match a rep. Status rules still come first: a cancelled/open/unconfirmed lead is skipped no matter who the sheet says has it.
+
 **Window ranges set a tier floor** (they can raise a lead's tier, never lower it):
 
 | Notes say | Tier floor |

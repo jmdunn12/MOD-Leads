@@ -702,6 +702,72 @@ function runAll(E){
        r.rows.filter(function(x){ return !x.pinned; })[0].rep.c, 'titus smith');
   })();
 
+  group('Service Provider pins — already-issued leads (rule 2026-12-12)');
+  (function(){
+    var titus = rep('titus smith','bowie'), stephen = rep('stephen bryan','laurel');
+    // 1) provider on the checked roster → pinned, not reassigned
+    var leads = [
+      mkLead({ 'Customer Name':'Issued One', 'Service Provider':'Titus Smith', 'City':'Bowie' }),
+      mkLead({ 'Customer Name':'Fresh One', 'City':'Laurel' })
+    ];
+    var r = E.run(mkInput(leads, [titus, stephen]));
+    var issued = r.rows.filter(function(x){ return x.lead['Customer Name'] === 'Issued One'; })[0];
+    var fresh = r.rows.filter(function(x){ return x.lead['Customer Name'] === 'Fresh One'; })[0];
+    ok('issued lead pinned to the sheet rep', issued.pinned && issued.rep && issued.rep.c === 'titus smith',
+      JSON.stringify(issued.flags));
+    ok('flag says already issued', /already issued to Titus Smith/.test(issued.flags[0]), issued.flags[0]);
+    eq('counted as pinned', r.counts.pinned, 1);
+    eq('the other lead gets the other rep', fresh.rep.c, 'stephen bryan');
+    ok('issued rep off the bench', r.bench.every(function(b){ return b.c !== 'titus smith'; }));
+
+    // 2) provider known from the files but NOT checked today → still pinned, flagged
+    var inp2 = mkInput([mkLead({ 'Customer Name':'Issued Two', 'Service Provider':'Titus Smith', 'City':'Bowie' })],
+      [titus, stephen]);
+    inp2.fieldRoster = ['stephen bryan'];
+    var r2 = E.run(inp2);
+    ok('off-roster provider still pinned', r2.rows[0].pinned && r2.rows[0].rep && r2.rows[0].rep.c === 'titus smith',
+      JSON.stringify(r2.rows[0].flags));
+    ok('…and flagged as off today\'s roster',
+      r2.rows[0].flags.some(function(f){ return /not on today/.test(f); }), JSON.stringify(r2.rows[0].flags));
+
+    // 3) a placeholder or unknown name never pins, but the row says why
+    var r3 = E.run(mkInput([mkLead({ 'Customer Name':'Queue', 'Service Provider':'SAP Queue' })], [titus]));
+    ok('unknown provider → normal assignment', !r3.rows[0].pinned && r3.rows[0].rep.c === 'titus smith',
+      JSON.stringify(r3.rows[0].flags));
+    ok('…flagged that the sheet name did not match a rep',
+      r3.rows[0].flags.some(function(f){ return /"Sap Queue".*not a known rep/.test(f); }), JSON.stringify(r3.rows[0].flags));
+
+    // 4) alias spelling on the sheet still lands (Bradley Griffin -> griffen)
+    var griff = rep('bradley griffen','arlington|va');
+    var r4 = E.run(mkInput([mkLead({ 'Customer Name':'Alias', 'Service Provider':'Bradley Griffin' })], [griff, titus]));
+    ok('aliased provider spelling pins the right rep',
+      r4.rows[0].pinned && r4.rows[0].rep.c === 'bradley griffen', JSON.stringify(r4.rows[0].flags));
+
+    // 5) a manual pin (manager's hand) outranks the sheet
+    var r5 = E.run(mkInput([mkLead({ 'Customer Name':'Hand', 'Service Provider':'Titus Smith' })],
+      [titus, stephen], { manualPins:{ 0:'stephen bryan' } }));
+    ok('manual pin wins over the provider column',
+      r5.rows[0].rep.c === 'stephen bryan' && /PINNED by hand/.test(r5.rows[0].flags[0]), JSON.stringify(r5.rows[0].flags));
+
+    // 6) the provider column outranks a note mention
+    var r6 = E.run(mkInput([mkLead({ 'Customer Name':'Note', 'Service Provider':'Titus Smith',
+      'Notes':'send stephen bryan' })], [titus, stephen]));
+    ok('provider pin beats the note pin',
+      r6.rows[0].rep.c === 'titus smith' && /already issued/.test(r6.rows[0].flags[0]), JSON.stringify(r6.rows[0].flags));
+
+    // 7) the James Dunn cancel marker still cancels, never pins
+    var r7 = E.run(mkInput([mkLead({ 'Customer Name':'Cxl', 'Service Provider':'James Dunn' })], [titus]));
+    eq('James Dunn still means cancelled', r7.skips.cancelled, 1);
+
+    // 8) an issued bath lead lands pinned on the bath board
+    var kerr = rep('malcolm kerr','washington|dc', { team:'Kappa' });
+    var r8 = E.run(mkInput([mkLead({ 'Customer Name':'Tub', 'Product':'BATHSYSTEM', 'Service Provider':'Malcolm Kerr' })],
+      [titus], { bathReps:[kerr] }));
+    ok('issued bath lead pinned on the bath board',
+      r8.bathRows.length === 1 && r8.bathRows[0].pinned && r8.bathRows[0].rep.c === 'malcolm kerr',
+      JSON.stringify(r8.bathRows.map(function(x){ return x.flags; })));
+  })();
+
   group('Manual pin (UI dropdown)');
   (function(){
     var leads = [ mkLead({ 'Customer Name':'A', 'City':'Bowie' }), mkLead({ 'Customer Name':'B', 'City':'Bowie' }) ];
