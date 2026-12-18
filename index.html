@@ -789,8 +789,9 @@ function tierOf(prod, w, wk, d, dtypes, prodMap){
   if(nc>=3) return 'BIG';
   if(d>=3) return 'BIG';
   if(w>=5 && d>=2) return 'BIG';
-  // Manager rule (2026-09-04): more than 8 windows is BIG on its own
-  if(w>8) return 'BIG';
+  // Manager rule (2026-09-04, widened 2026-12-18): more than 8 openings is BIG —
+  // windows and doors count together, so 9 windows and 8W 1D both qualify.
+  if(w+d>8) return 'BIG';
   if(roof) return 'MEDIUM';
   if(gut && nc>=2) return 'MEDIUM';
   // Manager rule (2026-08-30): 5-8 windows is MEDIUM
@@ -829,7 +830,7 @@ function tierOfOpportunity(o){
   else if(nc >= 3) tier = 'BIG';
   else if(o.d >= 3) tier = 'BIG';
   else if(o.w >= 5 && o.d >= 2) tier = 'BIG';
-  else if(o.w > 8) tier = 'BIG';   // more than 8 windows = BIG (2026-09-04)
+  else if(o.w + o.d > 8) tier = 'BIG';   // more than 8 openings (windows + doors) = BIG (2026-09-04, widened 2026-12-18)
   else if(o.roof) tier = 'MEDIUM';
   else if(o.gut && nc >= 2) tier = 'MEDIUM';
   else if(o.w >= 5) tier = 'MEDIUM';   // 5-8 windows = MEDIUM (2026-08-30)

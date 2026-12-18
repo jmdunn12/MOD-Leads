@@ -383,6 +383,11 @@ function runAll(E){
   eq('8 windows → MEDIUM (boundary: "over 8" starts at 9)', E.tierOf('WINDOWS', 8, true, 0, []), 'MEDIUM');
   eq('9 windows → BIG (>8 windows rule 2026-09-04)', E.tierOf('WINDOWS', 9, true, 0, []), 'BIG');
   eq('20 windows → BIG (>8 windows rule)', E.tierOf('WINDOWS', 20, true, 0, []), 'BIG');
+  eq('8 windows + 1 door → BIG (9 openings rule 2026-12-18)', E.tierOf('COMBO_WIND_DOOR', 8, true, 1, ['front']), 'BIG');
+  eq('8 windows + 1 storm door → BIG (doors count as openings)', E.tierOf('COMBO_WIND_DOOR', 8, true, 1, ['storm']), 'BIG');
+  eq('7 windows + 1 door → MEDIUM (8 openings — boundary holds)', E.tierOf('COMBO_WIND_DOOR', 7, true, 1, ['storm']), 'MEDIUM');
+  eq('notes "8 windows and 1 fed" → BIG via 9-openings rule',
+    E.describeLead(mkLead({ Product:'COMBO_WIND_DOOR', Notes:'8 windows and 1 fed' }), null).tier, 'BIG');
   eq('5 windows → MEDIUM (was SMALL)', E.tierOf('WINDOWS', 5, true, 0, []), 'MEDIUM');
   eq('3 doors → BIG', E.tierOf('DOORS', 0, false, 3, ['storm']), 'BIG');
   eq('5 windows + 2 doors → BIG', E.tierOf('COMBO_WIND_DOOR', 5, true, 2, ['storm']), 'BIG');
@@ -457,6 +462,8 @@ function runAll(E){
     eq('"8W" → MEDIUM (boundary)', t('8W'), 'MEDIUM');
     eq('"9W" → BIG (>8 windows rule 2026-09-04)', t('9W'), 'BIG');
     eq('"12 windows" → BIG', t('12 windows'), 'BIG');
+    eq('"8W 1D" → BIG (9 openings rule 2026-12-18)', t('8W 1D'), 'BIG');
+    eq('"7W 1D" → MEDIUM (8 openings — boundary holds)', t('7W 1D'), 'MEDIUM');
     eq('"5W" → MEDIUM', t('5W'), 'MEDIUM');
     eq('"2D" → MEDIUM', t('2D'), 'MEDIUM');
     eq('"1 fed" → MEDIUM (front-entry)', t('1 fed'), 'MEDIUM');
