@@ -278,7 +278,7 @@ function runAll(E){
     eq('…door typed front/entry', E.parseDoors('7 windows and fed').types, ['front']);
     var wf = E.describeLead(mkLead({ Product:'WINDOWS', Notes:'7 windows and FED' }), null);
     eq('full lead: "7 windows and FED" → 7W 1D', wf.w + 'W ' + wf.d + 'D', '7W 1D');
-    eq('…tiers MEDIUM', wf.tier, 'MEDIUM');
+    eq('…tiers BIG (8 openings; 7+ openings rule 2026-12-18)', wf.tier, 'BIG');
     // and the mirror direction
     eq('"3 doors and windows" is not 3 windows', E.parseWindows('3 doors and windows').count, 0);
     eq('"3 doors and windows" doors = 3', E.parseDoors('3 doors and windows').count, 3);
@@ -379,15 +379,16 @@ function runAll(E){
   eq('any siding → BIG', E.tierOf('SIDING', 0, false, 0, []), 'BIG');
   eq('siding inside combo → BIG', E.tierOf('COMBO_SIDING_GUTT', 0, false, 0, []), 'BIG');
   eq('3+ component combo → BIG', E.tierOf('COMBO_WIN_DOR_ROOF', 0, false, 0, []), 'BIG');
-  eq('7 windows → MEDIUM (5-8 windows rule 2026-08-30)', E.tierOf('WINDOWS', 7, true, 0, []), 'MEDIUM');
-  eq('8 windows → MEDIUM (boundary: "over 8" starts at 9)', E.tierOf('WINDOWS', 8, true, 0, []), 'MEDIUM');
-  eq('9 windows → BIG (>8 windows rule 2026-09-04)', E.tierOf('WINDOWS', 9, true, 0, []), 'BIG');
-  eq('20 windows → BIG (>8 windows rule)', E.tierOf('WINDOWS', 20, true, 0, []), 'BIG');
-  eq('8 windows + 1 door → BIG (9 openings rule 2026-12-18)', E.tierOf('COMBO_WIND_DOOR', 8, true, 1, ['front']), 'BIG');
-  eq('8 windows + 1 storm door → BIG (doors count as openings)', E.tierOf('COMBO_WIND_DOOR', 8, true, 1, ['storm']), 'BIG');
-  eq('7 windows + 1 door → MEDIUM (8 openings — boundary holds)', E.tierOf('COMBO_WIND_DOOR', 7, true, 1, ['storm']), 'MEDIUM');
-  eq('notes "8 windows and 1 fed" → BIG via 9-openings rule',
-    E.describeLead(mkLead({ Product:'COMBO_WIND_DOOR', Notes:'8 windows and 1 fed' }), null).tier, 'BIG');
+  eq('7 windows → BIG (7+ openings rule 2026-12-18)', E.tierOf('WINDOWS', 7, true, 0, []), 'BIG');
+  eq('8 windows → BIG (7+ openings rule)', E.tierOf('WINDOWS', 8, true, 0, []), 'BIG');
+  eq('9 windows → BIG', E.tierOf('WINDOWS', 9, true, 0, []), 'BIG');
+  eq('20 windows → BIG', E.tierOf('WINDOWS', 20, true, 0, []), 'BIG');
+  eq('6 windows + 1 door → BIG (7 openings)', E.tierOf('COMBO_WIND_DOOR', 6, true, 1, ['front']), 'BIG');
+  eq('6 windows + 1 storm door → BIG (doors count as openings)', E.tierOf('COMBO_WIND_DOOR', 6, true, 1, ['storm']), 'BIG');
+  eq('5 windows + 1 door → MEDIUM (6 openings — boundary holds)', E.tierOf('COMBO_WIND_DOOR', 5, true, 1, ['storm']), 'MEDIUM');
+  eq('6 windows alone → MEDIUM (boundary: BIG starts at 7 openings)', E.tierOf('WINDOWS', 6, true, 0, []), 'MEDIUM');
+  eq('notes "6 windows and 1 fed" → BIG via 7-openings rule',
+    E.describeLead(mkLead({ Product:'COMBO_WIND_DOOR', Notes:'6 windows and 1 fed' }), null).tier, 'BIG');
   eq('5 windows → MEDIUM (was SMALL)', E.tierOf('WINDOWS', 5, true, 0, []), 'MEDIUM');
   eq('3 doors → BIG', E.tierOf('DOORS', 0, false, 3, ['storm']), 'BIG');
   eq('5 windows + 2 doors → BIG', E.tierOf('COMBO_WIND_DOOR', 5, true, 2, ['storm']), 'BIG');
@@ -411,7 +412,7 @@ function runAll(E){
     eq('"3 to 5 windows" (worded separator) → BIG', tf('needs 3 to 5 windows').tier, 'BIG');
     eq('"three to five windows" (word numbers) → BIG', tf('three to five windows').tier, 'BIG');
     eq('bare "3-5" on a WINDOWS lead → BIG via fallback', tf('sfh, quote 3-5 of them').tier, 'BIG');
-    eq('"6-8 windows" → MEDIUM from count (8; 5+ windows rule)', tf('6-8 windows').tier, 'MEDIUM');
+    eq('"6-8 windows" → BIG from count (8; 7+ openings rule)', tf('6-8 windows').tier, 'BIG');
     eq('"4-6 windows" not a special range → MEDIUM from w=6', tf('4-6 windows').tier, 'MEDIUM');
     eq('"2-3 windows" not a special range → SMALL from w=3', tf('2-3 windows').tier, 'SMALL');
     ok('floor never downgrades: "3-4 windows" + siding stays BIG',
@@ -449,6 +450,17 @@ function runAll(E){
       tf('2 storms', 'COMBO_WIND_DOOR').tier, 'MEDIUM');
   })();
 
+  group('Any roof is at least MEDIUM (rule 2026-12-18)');
+  (function(){
+    function tf(notes, prod){ return E.describeLead(mkLead({ Product: prod || 'GUTTERS', Notes: notes }), null); }
+    eq('roof in notes on a GUTTERS lead → MEDIUM (was SMALL)', tf('1 roof 1 gutter').tier, 'MEDIUM');
+    eq('…roof tag detected', tf('1 roof 1 gutter').roof, true);
+    eq('roof in notes alone, no other product → MEDIUM', tf('roof quote', 'GUTTERS').tier, 'MEDIUM');
+    eq('roof in notes voids storm-only AND floors MEDIUM', tf('1 storm door, roof too', 'DOORS').tier, 'MEDIUM');
+    eq('a floor, not a cap: ROOFING + 7 windows stays BIG', tf('7 windows', 'ROOFING').tier, 'BIG');
+    eq('ROOFING product alone still MEDIUM (unchanged)', tf('', 'ROOFING').tier, 'MEDIUM');
+  })();
+
   group('Hand-edited Opportunity drives the tier (rule 2026-07-28)');
   (function(){
     function t(s){ return E.tierOfOpportunity(E.describeOpportunity(s)); }
@@ -458,16 +470,19 @@ function runAll(E){
     eq('"2D" parses d=2', E.describeOpportunity('2D').d, 2);
     eq('"6W" → MEDIUM', t('6W'), 'MEDIUM');
     eq('"3W" → SMALL', t('3W'), 'SMALL');
-    eq('"7 windows" → MEDIUM (5-8 windows rule)', t('7 windows'), 'MEDIUM');
-    eq('"8W" → MEDIUM (boundary)', t('8W'), 'MEDIUM');
-    eq('"9W" → BIG (>8 windows rule 2026-09-04)', t('9W'), 'BIG');
+    eq('"7 windows" → BIG (7+ openings rule 2026-12-18)', t('7 windows'), 'BIG');
+    eq('"8W" → BIG (7+ openings rule)', t('8W'), 'BIG');
+    eq('"9W" → BIG', t('9W'), 'BIG');
     eq('"12 windows" → BIG', t('12 windows'), 'BIG');
-    eq('"8W 1D" → BIG (9 openings rule 2026-12-18)', t('8W 1D'), 'BIG');
-    eq('"7W 1D" → MEDIUM (8 openings — boundary holds)', t('7W 1D'), 'MEDIUM');
+    eq('"8W 1D" → BIG (7+ openings rule)', t('8W 1D'), 'BIG');
+    eq('"6W 1D" → BIG (7 openings)', t('6W 1D'), 'BIG');
+    eq('"5W 1D" → MEDIUM (6 openings — boundary holds)', t('5W 1D'), 'MEDIUM');
+    eq('"6W" → MEDIUM (boundary: BIG starts at 7 openings)', t('6W'), 'MEDIUM');
     eq('"5W" → MEDIUM', t('5W'), 'MEDIUM');
     eq('"2D" → MEDIUM', t('2D'), 'MEDIUM');
     eq('"1 fed" → MEDIUM (front-entry)', t('1 fed'), 'MEDIUM');
     eq('"1 roof" → MEDIUM', t('1 roof'), 'MEDIUM');
+    eq('"1 roof 1 gutt" → MEDIUM (roof rule)', t('1 roof 1 gutt'), 'MEDIUM');
     eq('"1 siding" → BIG', t('1 siding'), 'BIG');
     eq('"5W 2D" → BIG (5+2 rule)', t('5W 2D'), 'BIG');
     eq('"2W 1D 1 Gutt" → BIG (3 components)', t('2W 1D 1 Gutt'), 'BIG');

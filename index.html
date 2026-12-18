@@ -789,12 +789,12 @@ function tierOf(prod, w, wk, d, dtypes, prodMap){
   if(nc>=3) return 'BIG';
   if(d>=3) return 'BIG';
   if(w>=5 && d>=2) return 'BIG';
-  // Manager rule (2026-09-04, widened 2026-12-18): more than 8 openings is BIG —
-  // windows and doors count together, so 9 windows and 8W 1D both qualify.
-  if(w+d>8) return 'BIG';
+  // Manager rule (2026-09-04, widened 2026-12-18): 7 or more openings is BIG —
+  // windows and doors count together, so 7 windows, 5W 2D and 6W 1D all qualify.
+  if(w+d>=7) return 'BIG';
   if(roof) return 'MEDIUM';
   if(gut && nc>=2) return 'MEDIUM';
-  // Manager rule (2026-08-30): 5-8 windows is MEDIUM
+  // Manager rule (2026-08-30): 5+ windows is at least MEDIUM (7+ openings already went BIG)
   if(w>=5) return 'MEDIUM';
   if(d===2) return 'MEDIUM';
   if(d===1 && dtypes.indexOf('front')>=0) return 'MEDIUM';
@@ -830,7 +830,7 @@ function tierOfOpportunity(o){
   else if(nc >= 3) tier = 'BIG';
   else if(o.d >= 3) tier = 'BIG';
   else if(o.w >= 5 && o.d >= 2) tier = 'BIG';
-  else if(o.w + o.d > 8) tier = 'BIG';   // more than 8 openings (windows + doors) = BIG (2026-09-04, widened 2026-12-18)
+  else if(o.w + o.d >= 7) tier = 'BIG';   // 7+ openings (windows + doors) = BIG (2026-09-04, widened 2026-12-18)
   else if(o.roof) tier = 'MEDIUM';
   else if(o.gut && nc >= 2) tier = 'MEDIUM';
   else if(o.w >= 5) tier = 'MEDIUM';   // 5-8 windows = MEDIUM (2026-08-30)
@@ -1132,6 +1132,10 @@ function describeLead(lead, prodMap){
   var roof = comps.indexOf('Roofing')>=0 || /\broof/.test(raw)   || pu.indexOf('ROOF')>=0   || inTk('R');
   var gut  = comps.indexOf('Gutters')>=0 || /\bgutter/.test(raw) || pu.indexOf('GUTTER')>=0 || inTk('G') || inTk('GUT');
   var tier = tierOf(prod, w, wk, d, dt, prodMap);
+  // Manager rule (2026-12-18): any roof on the job is at least MEDIUM. tierOf only
+  // sees the product code, so a roof mentioned in the notes alone ("1 roof 1 gutt"
+  // on a GUTTERS lead) used to fall through to SMALL. A floor, never a cap.
+  if(roof && TIER_RANK[tier] < TIER_RANK.MEDIUM) tier = 'MEDIUM';
   var rfloor = windowRangeFloor(wranges);
   if(rfloor && TIER_RANK[rfloor] > TIER_RANK[tier]) tier = rfloor;
   // Manager rule (2026-07-17): storm doors as the ONLY product in the notes are
