@@ -351,7 +351,7 @@ td select{min-height:30px;padding:3px 6px;font-size:12px;width:auto;max-width:17
 // carries roughly EQUAL weight with the 60-day baseline — a rep with 3 product
 // leads (the roster median) splits 50/50, and the roster-wide average product
 // weight is ~50% (was ~23%). Deliberate divergence from lead_engine.py's K=12.
-var CONST = { K:3, K2:8, VOL_ADD:10000, DRIVE_PEN:40 };
+var CONST = { K:3, K2:8, VOL_ADD:10000, CLOSE_ADD:3000, DRIVE_PEN:40 };
 
 // per-market defaults (override in settings)
 var DEFAULT_FLOOR = { 'DC Metro':5000, 'Hampton Roads':5000, 'Richmond':5000 };
@@ -977,13 +977,55 @@ function makeScorer(ctx){
   var vols = ctx.avail.map(function(a){ var g=get60(a.c); return g && g.vol>0 ? g.vol : 0; }).filter(function(x){ return x>0; });
   var VOL_MAX = vols.length ? Math.max.apply(null, vols) : 1.0;
   function volnorm(c){ var g=get60(c); return g ? Math.max(0,g.vol)/VOL_MAX : 0; }
-  function tiebreak(c){
-    var g = get60(c);
-    if(g) return 1e-3*g.close + 1e-7*g.nsli + 1e-10*g.issued;
-    var t = ctx.rank[c]._tot;
-    return 1e-3*t.close + 1e-7*t.nsli + 1e-10*t.leads;
+  // Manager rule (2026-12-18): close rate is a secondary weight at 30% of the
+  // volume weight, so it decides between reps whose 60-day volume is fairly
+  // close and never outvotes a real volume gap. A close rate only counts when
+  // it is built on enough leads to mean something: a report's close % enters
+  // the blend only for reps at or above the ROSTER MEDIAN of leads run on that
+  // report (60-day: issued; 2-week: total product leads) — a 45% close on 20
+  // issued is noise, not skill. Each qualifying close % is normalized against
+  // the best QUALIFYING rep on that report separately (the two reports may
+  // state close % on different scales), then the shares are averaged. A rep
+  // with no qualifying close data scores the pool average — unproven close
+  // rates neither help nor hurt.
+  function median(xs){
+    if(!xs.length) return 0;
+    var s = xs.slice().sort(function(a, b){ return a - b; });
+    var m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m-1] + s[m]) / 2;
   }
-  return { eff:eff, baseVal:baseVal, volnorm:volnorm, tiebreak:tiebreak, get60:get60, prior:prior, VOL_MAX:VOL_MAX };
+  var MED2 = median(ctx.avail.map(function(a){ var t = ctx.rank[a.c] && ctx.rank[a.c]._tot; return (t && t.leads) || 0; }));
+  var MED60 = median(ctx.avail.map(function(a){ var g = get60(a.c); return (g && g.issued) || 0; }));
+  var q2 = {}, q60 = {};
+  ctx.avail.forEach(function(a){
+    var t = ctx.rank[a.c] && ctx.rank[a.c]._tot;
+    if(t && t.close > 0 && t.leads >= MED2) q2[a.c] = t.close;
+    var g = get60(a.c);
+    if(g && g.close > 0 && g.issued >= MED60) q60[a.c] = g.close;
+  });
+  function maxOf(o){ var vs = Object.keys(o).map(function(k){ return o[k]; }); return vs.length ? Math.max.apply(null, vs) : 0; }
+  var CLOSE2_MAX = maxOf(q2), CLOSE60_MAX = maxOf(q60);
+  var closeBlend = {}, qsum = 0, qn = 0;
+  ctx.avail.forEach(function(a){
+    var parts = [];
+    if(CLOSE2_MAX > 0 && q2[a.c] !== undefined) parts.push(q2[a.c] / CLOSE2_MAX);
+    if(CLOSE60_MAX > 0 && q60[a.c] !== undefined) parts.push(q60[a.c] / CLOSE60_MAX);
+    if(!parts.length) return;
+    var s = 0; parts.forEach(function(x){ s += x; });
+    closeBlend[a.c] = s / parts.length;
+    qsum += closeBlend[a.c]; qn++;
+  });
+  var CLOSE_NEUTRAL = qn ? qsum / qn : 0;
+  function closenorm(c){ return closeBlend[c] !== undefined ? closeBlend[c] : CLOSE_NEUTRAL; }
+  function tiebreak(c){
+    // close component uses the GATED blend (closenorm), not the raw close %,
+    // so a small-sample close rate can't decide even an exact tie (2026-12-18)
+    var g = get60(c);
+    if(g) return 1e-3*closenorm(c) + 1e-7*g.nsli + 1e-10*g.issued;
+    var t = ctx.rank[c]._tot;
+    return 1e-3*closenorm(c) + 1e-7*t.nsli + 1e-10*t.leads;
+  }
+  return { eff:eff, baseVal:baseVal, volnorm:volnorm, closenorm:closenorm, tiebreak:tiebreak, get60:get60, prior:prior, VOL_MAX:VOL_MAX };
 }
 
 // ---------------- skip rules ----------------
@@ -1349,7 +1391,7 @@ function run(input){
         // It stays a scoring penalty (closer reps preferred); unknown drive = no penalty, flagged.
         var bv = S.baseVal(rep.c, L[i].comps);
         if(applyFloor && bv < floor){ M[a][b] = -1e9; return; }
-        M[a][b] = bv + CONST.VOL_ADD*S.volnorm(rep.c) - CONST.DRIVE_PEN*(dm === null ? 0 : dm) + S.tiebreak(rep.c);
+        M[a][b] = bv + CONST.VOL_ADD*S.volnorm(rep.c) + CONST.CLOSE_ADD*S.closenorm(rep.c) - CONST.DRIVE_PEN*(dm === null ? 0 : dm) + S.tiebreak(rep.c);
       });
     });
     var rowToCol = hungarianMax(M);
@@ -1415,7 +1457,7 @@ function run(input){
         var s = bathScore(rep, d);
         DR[a][b] = s.dm;
         // drive never blocks — penalty only, unknown drive = no penalty
-        M[a][b] = s.bv + CONST.VOL_ADD*S.volnorm(rep.c) - CONST.DRIVE_PEN*(s.dm === null ? 0 : s.dm) + S.tiebreak(rep.c);
+        M[a][b] = s.bv + CONST.VOL_ADD*S.volnorm(rep.c) + CONST.CLOSE_ADD*S.closenorm(rep.c) - CONST.DRIVE_PEN*(s.dm === null ? 0 : s.dm) + S.tiebreak(rep.c);
       });
     });
     var rowToCol = hungarianMax(M);

@@ -1243,6 +1243,79 @@ function runAll(E){
     eq('VOL_ADD lets a high-volume rep win a soft-fit lead', r.rows[0].rep.c, 'stephen bryan');
   })();
 
+  group('Close-rate weight — 2-week + 60-day blend (rule 2026-12-18)');
+  (function(){
+    eq('CLOSE_ADD pinned at 30% of VOL_ADD', E.CONST.CLOSE_ADD, 3000);
+    // direct scorer math: 2-week closes equal (rank _tot default 30), 60-day 45 vs 25
+    var a = rep('titus smith','bowie'), b = rep('stephen bryan','bowie');
+    var ctx = { rank:{ 'titus smith':a.rank, 'stephen bryan':b.rank },
+      d60:{ 'titus smith':{ nsli:9000, close:25, issued:40, vol:360000 },
+            'stephen bryan':{ nsli:9000, close:45, issued:40, vol:345000 } },
+      global60:9000, geo:E.DEFAULT_GEO,
+      avail:[{ c:'titus smith', disp:'Titus Smith', home:'bowie', origin:'bowie' },
+             { c:'stephen bryan', disp:'Stephen Bryan', home:'bowie', origin:'bowie' }] };
+    var S = E.makeScorer(ctx);
+    ok('best close on both reports → closenorm 1', Math.abs(S.closenorm('stephen bryan') - 1) < 1e-9,
+       String(S.closenorm('stephen bryan')));
+    ok('lower 60-day close drags the blend (2wk share 1, 60d share 25/45)',
+       Math.abs(S.closenorm('titus smith') - (1 + 25/45)/2) < 1e-9, String(S.closenorm('titus smith')));
+    // a rep missing the 60-day report runs on the 2-week share alone
+    var ctx2 = { rank: ctx.rank, d60:{ 'stephen bryan': ctx.d60['stephen bryan'] },
+      global60:9000, geo:E.DEFAULT_GEO, avail: ctx.avail };
+    ok('no 60-day row → 2-week close alone', Math.abs(E.makeScorer(ctx2).closenorm('titus smith') - 1) < 1e-9);
+    // the manager's example (2026-12-18): a 45% close built on only 20 leads —
+    // on BOTH reports — is below the roster median of leads run, so it is noise
+    // and never enters the blend. The small-sample rep scores the pool average
+    // instead: their hot rate can't leapfrog proven reps, and they aren't
+    // punished for being untested either.
+    var A3 = rep('titus smith','bowie'), B3 = rep('stephen bryan','bowie'), C3 = rep('dorothy cosby','bowie');
+    B3.rank._tot.close = 30;                                   // A3 default _tot: leads 100, close 30
+    C3.rank._tot = { leads:20, nsli:8000, close:45 };          // 20 leads on the 2-week report too
+    var ctx3 = { rank:{ 'titus smith':A3.rank, 'stephen bryan':B3.rank, 'dorothy cosby':C3.rank },
+      d60:{ 'titus smith':{ nsli:9000, close:25, issued:60, vol:360000 },
+            'stephen bryan':{ nsli:9000, close:30, issued:60, vol:360000 },
+            'dorothy cosby':{ nsli:9000, close:45, issued:20, vol:360000 } },
+      global60:9000, geo:E.DEFAULT_GEO,
+      avail:[{ c:'titus smith', disp:'T', home:'bowie', origin:'bowie' },
+             { c:'stephen bryan', disp:'S', home:'bowie', origin:'bowie' },
+             { c:'dorothy cosby', disp:'D', home:'bowie', origin:'bowie' }] };
+    var S3 = E.makeScorer(ctx3);
+    ok('the 20-issued 45% does not set the scale — best QUALIFIED close does',
+       Math.abs(S3.closenorm('stephen bryan') - 1) < 1e-9, String(S3.closenorm('stephen bryan')));
+    ok('qualified reps measured against the qualified best (25/30 on the 60-day share)',
+       Math.abs(S3.closenorm('titus smith') - (1 + 25/30)/2) < 1e-9, String(S3.closenorm('titus smith')));
+    var neutral3 = (S3.closenorm('titus smith') + S3.closenorm('stephen bryan')) / 2;
+    ok('small-sample rep gets the pool average — never ahead of the proven best',
+       Math.abs(S3.closenorm('dorothy cosby') - neutral3) < 1e-9, String(S3.closenorm('dorothy cosby')));
+
+    // board level: identical skill and home, volumes fairly close (360K vs 350K)
+    // → the better closer wins the lead
+    var hi = rep('titus smith','bowie'), cl = rep('stephen bryan','bowie');
+    hi.rank._tot.close = 25; cl.rank._tot.close = 45;
+    var inp = mkInput([mkLead({ Notes:'3 windows', 'City':'Bowie' })], [hi, cl]);
+    inp.d60['titus smith'] = { nsli:9000, close:25, issued:40, vol:360000 };
+    inp.d60['stephen bryan'] = { nsli:9000, close:45, issued:40, vol:350000 };
+    eq('close rate breaks a near-tie in 60-day volume', E.run(inp).rows[0].rep.c, 'stephen bryan');
+
+    // but a real volume gap (360K vs 180K) still outvotes a perfect close edge
+    var hi2 = rep('titus smith','bowie'), cl2 = rep('stephen bryan','bowie');
+    hi2.rank._tot.close = 20; cl2.rank._tot.close = 45;
+    var inp2 = mkInput([mkLead({ Notes:'3 windows', 'City':'Bowie' })], [hi2, cl2]);
+    inp2.d60['titus smith'] = { nsli:9000, close:20, issued:40, vol:360000 };
+    inp2.d60['stephen bryan'] = { nsli:9000, close:45, issued:40, vol:180000 };
+    eq('volume stays the heavy weight over a big close gap', E.run(inp2).rows[0].rep.c, 'titus smith');
+
+    // the exact scenario the gate exists for (manager 2026-12-18): a rep with
+    // 20 issued at 45% must not jump a rep with 60 issued at 40% — without the
+    // gate the hot small sample would win this board
+    var pv = rep('titus smith','bowie'), sm = rep('stephen bryan','bowie');
+    pv.rank._tot.close = 40; sm.rank._tot = { leads:20, nsli:8000, close:45 };
+    var inp3 = mkInput([mkLead({ Notes:'3 windows', 'City':'Bowie' })], [pv, sm]);
+    inp3.d60['titus smith'] = { nsli:9000, close:40, issued:60, vol:360000 };
+    inp3.d60['stephen bryan'] = { nsli:9000, close:45, issued:20, vol:355000 };
+    eq('20-lead hot streak cannot jump a 60-lead proven closer', E.run(inp3).rows[0].rep.c, 'titus smith');
+  })();
+
   // ---------- 13. aliases + home overrides ----------
   group('Aliases');
   (function(){

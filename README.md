@@ -210,6 +210,10 @@ Time-of-day ranges like "arrive 3-5pm" are recognized as times and ignored.
 
 **Any roof is at least MEDIUM** (rule 2026-12-18). A roof anywhere on the job — the product code or just a mention in the notes ("1 roof 1 gutt" on a gutters lead) — floors the tier at MEDIUM. It's a floor, not a cap: a roof lead that qualifies as BIG some other way stays BIG.
 
+**Close rate is a secondary assignment weight** (rule 2026-12-18). 60-day volume stays the heavy weight, but when two reps' volumes are fairly close, close rate breaks the tie: the rep's close % from the 2-week product report and from the 60-day report are each compared against the best among that day's available reps, averaged, and added to the score at 30% of the volume weight. A big close-rate edge can win a near-tie in volume; it can never outvote a real volume gap.
+
+A close rate only counts when it's built on enough leads to mean something: each report's close % enters the blend only for reps **at or above the roster median of leads run on that report** (issued leads for the 60-day, total product leads for the 2-week). A rep who closed 45% on just 20 issued leads doesn't get that 45% counted — and can never jump a rep who closed 40% on 60 leads because of it. Reps below the bar (or missing a report) score the pool average on the missing piece, so an unproven close rate neither helps nor hurts them.
+
 **Storm doors alone are always SMALL.** If storm doors are the only product in the notes — any count, no windows, no other door types, no siding/roof/gutter, and not a combo product code — the lead tiers SMALL regardless of how many ("3 storm doors" used to tier BIG). Anything else on the job voids this and normal rules apply.
 
 ## When something new shows up
